@@ -1,0 +1,222 @@
+# SLM-ready export profile for the machine-learning corpus.
+#
+# This is a *post-processing* profile applied to the already curated pipeline
+# output. It keeps only self-contained, prose-first documents and re-chunks them
+# for small-language-model training. It does not crawl or re-extract anything.
+#
+# Run:
+#   .venv/bin/python tools/build_slm_dataset.py \
+#     --profile configs/data/curated/machine_learning/slm_profile.yaml
+
+name: machine_learning_slm
+description: >-
+  Strict prose-only machine-learning corpus for small language model training.
+  Code blocks, tables, formulas, references, navigation, marketing copy and
+  catalogue/index pages are removed. The remaining text is sentence-filtered,
+  deduplicated and rechunked at 512 tokens.
+
+topic: machine_learning
+
+input:
+  # Preferred input: the staged Stage-E snapshot, because it still carries the
+  # typed blocks (headings, paragraphs, lists) that final documents omit.
+  staging_file: .pipeline_staging/machine_learning/stage_E_deduped.jsonl
+  # Fallback when the staging snapshot is absent.
+  curated_dir: data/curated/machine_learning
+
+output_dir: data/curated/machine_learning_slm
+
+cleaning:
+  prose_only: true          # drop code, tables, formulas and captions
+  strip_markdown: true
+  strip_math: true
+  strip_inline_citations: true
+  strip_residual_urls: true
+  drop_reference_sections: true
+
+filters:
+  min_raw_words: 400
+  min_prose_words: 400
+  min_paragraph_words: 300
+  min_long_paragraphs: 2    # paragraphs of >= 40 words
+  min_sentences: 18
+  min_alpha_ratio: 0.80
+  max_replacement_chars: 0    # PDFs with broken encodings are unusable
+  max_raw_words: 30000
+  max_code_ratio: 0.40
+  max_list_ratio: 0.50
+  max_heading_ratio: 0.25
+  max_artifacts: 2
+  max_artifacts_per_1k_words: 2.0
+  drop_low_value_titles: true
+  drop_index_pages: true
+  # Repository READMEs are dominated by install commands, badges, API stubs
+  # and launch copy. They are useful for a code corpus, not for prose-first
+  # SLM pretraining.
+  drop_content_types:
+    - github_readme
+  # API dumps, package landing pages, course pages, slide decks, project
+  # READMEs, person/publication pages and SEO marketing blogs are not
+  # narrative machine-learning prose.
+  drop_domains:
+    - godoc.org
+    - pypi.org
+    - code.google.com
+    - datasciencemasters.org
+    - fast.ai
+    - geeksforgeeks.org
+    - slideshare.net
+    - ekascloud.com
+    - wired.com
+    - valohai.com
+    - quiddityml.com
+    - nn-visual.com
+    - datasetlist.com
+    - elki-project.github.io
+    - khronos.org
+    - bitbucket.org
+    - metacpan.org
+    - dlib.net
+    - docs.pytorch.org
+    - mlflow.org
+    - docs.python.org
+    - sites.google.com
+    - ronan.collobert.com
+    - aaroncourville.wordpress.com
+    - cilvr.cs.nyu.edu
+    - ai.pydantic.dev
+    - udacity.com
+    - babylm.github.io
+    - github.blog
+    - openai.github.io
+    - ted.com
+    # Product, docs, person, project and dataset-catalogue pages that are not
+    # self-contained ML prose, even when they contain a few explanatory lines.
+    - code.claude.com
+    - langfuse.com
+    - docs.llamaindex.ai
+    - learn.microsoft.com
+    - sas.com
+    - hackr.io
+    - referit3d.github.io
+    - svail.github.io
+    - karpathy.ai
+    - archive.ics.uci.edu
+    - openml.org
+  # Keep conceptual scikit-learn module guides, but not plot/code examples;
+  # dataset cards are catalogues, and install pages are not ML prose.
+  drop_url_patterns:
+    - "scikit-learn\\.org/stable/auto_examples/"
+    - "huggingface\\.co/datasets/"
+    - "huggingface\\.co/learn/llm-course/chapter1/1"
+    - "spacy\\.io/usage$"
+    - "research\\.google\\.com/pubs/author"
+    - "cs\\.ubc\\.ca/~nando"
+    - "cs\\.utoronto\\.ca/~kriz"
+    - "cs\\.toronto\\.edu/~norouzi"
+    - "cs\\.cmu\\.edu/~mgormley/courses/"
+    - "ai-junkie\\.com/ann/evolved/nnt6"
+    - "aiengineer\\.co/?$"
+    - "gpuperhour\\.com"
+    - "appliedaicourse\\.com/blog/machine-learning-books"
+    - "karpathy\\.ai/zero-to-hero"
+    - "spandan-madan\\.github\\.io/DeepLearningProject"
+    - "pjreddie\\.com/darknet/yolo"
+    - "taku910\\.github\\.io/crfpp"
+    - "libccv\\.org/doc/doc-convnet"
+    - "robots\\.ox\\.ac\\.uk/~vgg/practicals/cnn"
+    - "analyticsvidhya\\.com/blog/2018/12/practical-guide-object-detection-yolo"
+    - "mindtools\\.com/dectree"
+    - "stattrek\\.com/sampling/sampling-distribution"
+    - "openai\\.com/blog/openai-api"
+    - "slack\\.engineering/recommend-api"
+    - "nature\\.com/nature/journal/"
+    # Slide decks read as disconnected bullet fragments, not prose.
+    - "graph-ssl\\.wdfiles\\.com/.*tutorial_slides"
+    - "blog\\.shakirm\\.com/wp-content/uploads/.*Bayes_Deep\\.pdf"
+    # Self-promotional startup narrative with performance claims, not ML prose.
+    - "principiamundi\\.com/posts/didact-anatomy"
+    # Reference/usage docs and paper landing pages (abstract + links only).
+    - "huggingface\\.co/docs/"
+    - "proceedings\\.mlr\\.press/.*\\.html$"
+    # Dataset catalogues, project pages and course homepages.
+    - "research\\.google/resources/datasets"
+    - "research\\.google\\.com/youtube8m"
+    - "microsoft\\.com/en-us/research/project/"
+    - "cs224d\\.stanford\\.edu/?$"
+    # SEO/search documentation, not machine learning.
+    - "developers\\.google\\.com/search/docs/appearance/ranking-systems-guide"
+  # A few PDF extractions lose their title entirely.  Keep explicit fixes
+  # here rather than guessing from a running header.
+  title_overrides:
+    "s41746-018-0029-1": "Scalable and accurate deep learning with electronic health records"
+    "mlsys.org/Conferences/2019/doc/2019/167.pdf": "Data Validation for Machine Learning"
+    "doogkong.github.io/2017/papers/paper2.pdf": "Understanding Consumer Behavior with Recurrent Neural Networks"
+    "proceedings.mlr.press/v89/schmit19a": "Optimal Testing in the Experiment-rich Regime"
+    "people.duke.edu/~rnau/regintro.htm": "Introduction to linear regression analysis"
+    "cs.columbia.edu/~blei/papers/Blei2012.pdf": "Probabilistic Topic Models"
+    "arxiv.org/pdf/1503.03832": "FaceNet: A Unified Embedding for Face Recognition and Clustering"
+    "arxiv.org/pdf/1611.07004": "Image-to-Image Translation with Conditional Adversarial Networks"
+    "arxiv.org/pdf/2104.00087": "Real-time Data Infrastructure at Uber"
+    "arxiv.org/pdf/2110.07554": "Looper: An end-to-end ML platform for product decisions"
+    "cs224d.stanford.edu/papers/maas_paper.pdf": "Deep Neural Networks for Acoustic Modeling in Speech Recognition"
+    "arxiv.org/pdf/2005.14165": "Language Models are Few-Shot Learners"
+    "arxiv.org/pdf/2003.12140": "MetNet: A Neural Weather Model for Precipitation Forecasting"
+    "arxiv.org/pdf/1506.02078": "Visualizing and Understanding Recurrent Networks"
+    "arxiv.org/pdf/2101.04909": "COVID-19 Prognosis via Self-Supervised Representation Learning and Multi-Image Prediction"
+    "arxiv.org/pdf/2006.14109": "Scalable Data Classification for Security and Privacy"
+    "arxiv.org/pdf/2008.07433": "LiFT: A Scalable Framework for Measuring Fairness in ML Applications"
+    "arxiv.org/pdf/2103.06474": "Metapaths Guided Neighbors Aggregated Network for Heterogeneous Graph Reasoning"
+    "arxiv.org/pdf/1503.04069": "LSTM: A Search Space Odyssey"
+    "ijcai.org/proceedings/2019/0308.pdf": "Marginal Posterior Sampling for Slate Bandits"
+    "cs.cmu.edu/~rsalakhu/papers/oneshot1.pdf": "Siamese Neural Networks for One-shot Image Recognition"
+    "ise.bgu.ac.il/faculty/liorr/hbchap9.pdf": "A Survey of Decision Tree Classifiers"
+    "jmlr.org/papers/volume7/MLOPT-intro06a": "The Interplay of Optimization and Machine Learning Research"
+    "jmlr.org/papers/volume11/cawley10a": "On Over-fitting in Model Selection and Subsequent Selection Bias in Performance Evaluation"
+    "csie.ntu.edu.tw/~htlin/paper/doc/plattprob.pdf": "A Note on Platt's Probabilistic Outputs for Support Vector Machines"
+    "nature.com/nature/journal/v529/n7587/pdf/nature16961.pdf": "Mastering the game of Go with deep neural networks and tree search"
+    "alex.smola.org/papers/2003/SmoSch03b.pdf": "A Tutorial on Support Vector Regression"
+    "cdn.openai.com/better-language-models/language_models_are_unsupervised_multitask_learners.pdf": "Language Models are Unsupervised Multitask Learners"
+    "etsy.com/codeascraft/redesigning-etsys-machine-learning-platform": "Redesigning Etsy's Machine Learning Platform"
+    "papers.nips.cc/paper/7266-a-meta-learning-perspective": "A Meta-Learning Perspective on Cold-Start Recommendations for Items"
+    "yichang-cs.com/yahoo/WWW16_Abusivedetection.pdf": "Abusive Language Detection in Online User Content"
+    "ajratner.github.io/assets/papers/Osprey_DEEM.pdf": "Osprey: Weak Supervision of Imbalanced Extraction Problems without Code"
+    "avisingh599.github.io/deeplearning/visual-qa": "Visual Question Answering"
+    "blog.shakirm.com/wp-content/uploads/2015/10/Bayes_Deep.pdf": "Deep Learning and Bayesian Machine Learning"
+    "spacy.io/usage/linguistic-features": "Part-of-speech tagging"
+    "research.fb.com/wp-content/uploads/2020/08/TIES-Temporal-Interaction-Embeddings": "TIES: Temporal Interaction Embeddings for Enhancing Social Media Integrity at Facebook"
+    "people.stern.nyu.edu/adamodar/pdfiles/papers/probabilistic.pdf": "Probabilistic Approaches: Scenario Analysis, Decision Trees and Simulations"
+    "fit.vutbr.cz/research/groups/speech/publi/2011/mikolov_icassp2011_5528.pdf": "Extensions of Recurrent Neural Network Language Model"
+    "cs.toronto.edu/~fritz/absps/RNN13.pdf": "Speech Recognition with Deep Recurrent Neural Networks"
+    "hopsworks.ai/post/feature-store-the-missing-data-layer-in-ml-pipelines": "Feature Store: The Missing Data Layer for Machine Learning"
+    "devblogs.nvidia.com/parallelforall/introduction-neural-machine-translation-with-gpus/": "Introduction to Neural Machine Translation with GPUs"
+    "devblogs.nvidia.com/parallelforall/introduction-neural-machine-translation-gpus-part-2/": "Introduction to Neural Machine Translation with GPUs (Part 2)"
+    "devblogs.nvidia.com/parallelforall/introduction-neural-machine-translation-gpus-part-3/": "Introduction to Neural Machine Translation with GPUs (Part 3)"
+  language: en
+  min_language_confidence: 0.80
+
+dedup:
+  exact: true
+  fuzzy: true
+  fuzzy_threshold: 0.82
+  fuzzy_num_perm: 128
+  paragraph: true
+  paragraph_min_words: 12
+  chunk_exact: true
+
+chunking:
+  max_tokens: 512
+  overlap_tokens: 64
+  min_tokens: 96
+  drop_below_tokens: 80
+  tokenizer: tiktoken:cl100k_base
+
+splits:
+  train: 0.90
+  val: 0.05
+  test: 0.05
+
+output:
+  format: jsonl
+  shard_size_records: 10000
+  schema_version: "2.0"
